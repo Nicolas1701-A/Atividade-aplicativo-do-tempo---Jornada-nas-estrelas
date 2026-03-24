@@ -1,0 +1,155 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+
+// =====================
+// 🔧 CONFIG
+// =====================
+const OPENWEATHER_API_KEY = "YOUR_API_KEY_HERE"; // coloque sua chave
+
+// =====================
+// 📊 DADOS
+// =====================
+const captains = {
+  Archer: { era: "Enterprise", bio: "Primeiro capitão da NX-01" },
+  Pike: { era: "Discovery/Strange New Worlds", bio: "Capitão antes de Kirk" },
+  Kirk: { era: "TOS", bio: "Capitão lendário da Enterprise" },
+  Picard: { era: "TNG", bio: "Diplomata e estrategista" },
+  Sisko: { era: "DS9", bio: "Comandante durante a Guerra do Domínio" },
+  Janeway: { era: "Voyager", bio: "Capitã presa no Quadrante Delta" }
+};
+
+const events = [
+  { year: 2026, title: "2ª Guerra Civil Americana", captain: "None", series: "Pre-Federation" },
+  { year: 2151, title: "NX-01 inicia exploração", captain: "Archer", series: "Enterprise" },
+  { year: 2256, title: "Guerra Klingon", captain: "Pike", series: "Discovery" },
+  { year: 2265, title: "Missões clássicas", captain: "Kirk", series: "TOS" },
+  { year: 2364, title: "Nova Geração", captain: "Picard", series: "TNG" },
+  { year: 2371, title: "Voyager perdida", captain: "Janeway", series: "Voyager" },
+  { year: 2373, title: "Guerra do Domínio", captain: "Sisko", series: "DS9" },
+  { year: 2390, title: "Academia da Frota", captain: "Various", series: "Future" }
+];
+
+export default function App() {
+  const [tab, setTab] = useState("timeline");
+  const [searchCaptain, setSearchCaptain] = useState("");
+  const [yearRange, setYearRange] = useState([2000, 2400]);
+  const [selectedCaptain, setSelectedCaptain] = useState(null);
+
+  const [city, setCity] = useState("São Paulo");
+  const [weather, setWeather] = useState(null);
+
+  const audioRef = useRef(null);
+
+  useEffect(() => {
+    audioRef.current = new Audio("https://www.soundjay.com/buttons/beep-07.wav");
+  }, []);
+
+  const playSound = () => {
+    audioRef.current && audioRef.current.play();
+  };
+
+  const filteredEvents = useMemo(() => {
+    return events.filter(e => {
+      return (
+        (!searchCaptain || e.captain.toLowerCase().includes(searchCaptain.toLowerCase())) &&
+        e.year >= yearRange[0] &&
+        e.year <= yearRange[1]
+      );
+    });
+  }, [searchCaptain, yearRange]);
+
+  const fetchWeather = async () => {
+    playSound();
+    try {
+      const res = await fetch(
+        `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${OPENWEATHER_API_KEY}&units=metric`
+      );
+      const data = await res.json();
+      setWeather(data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-black text-orange-300 p-4 font-mono">
+      <h1 className="text-3xl mb-4">LCARS DATABASE</h1>
+
+      {/* NAV */}
+      <div className="flex gap-2 mb-4">
+        <button onClick={() => { setTab("timeline"); playSound(); }} className="bg-orange-500 px-3 py-1 rounded">Timeline</button>
+        <button onClick={() => { setTab("weather"); playSound(); }} className="bg-orange-700 px-3 py-1 rounded">Clima na Terra no Século 21</button>
+      </div>
+
+      {/* TIMELINE */}
+      {tab === "timeline" && (
+        <div>
+          <div className="flex flex-col md:flex-row gap-2 mb-4">
+            <input
+              placeholder="Capitão..."
+              value={searchCaptain}
+              onChange={(e) => setSearchCaptain(e.target.value)}
+              className="p-2 text-black"
+            />
+
+            <input
+              type="number"
+              value={yearRange[0]}
+              onChange={(e) => setYearRange([+e.target.value, yearRange[1]])}
+              className="p-2 text-black"
+            />
+            <input
+              type="number"
+              value={yearRange[1]}
+              onChange={(e) => setYearRange([yearRange[0], +e.target.value])}
+              className="p-2 text-black"
+            />
+          </div>
+
+          <div className="space-y-3">
+            {filteredEvents.map((e, i) => (
+              <div
+                key={i}
+                onClick={() => { setSelectedCaptain(e.captain); playSound(); }}
+                className="p-3 border-l-4 border-orange-500 bg-gray-900 hover:scale-105 transition cursor-pointer"
+              >
+                <strong>{e.year}</strong> — {e.title} ({e.captain})
+              </div>
+            ))}
+          </div>
+
+          {/* PERFIL */}
+          {selectedCaptain && captains[selectedCaptain] && (
+            <div className="mt-6 p-4 bg-gray-800 rounded">
+              <h2 className="text-xl">{selectedCaptain}</h2>
+              <p>{captains[selectedCaptain].bio}</p>
+              <p className="text-sm">Série: {captains[selectedCaptain].era}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* WEATHER */}
+      {tab === "weather" && (
+        <div>
+          <input
+            value={city}
+            onChange={(e) => setCity(e.target.value)}
+            className="p-2 text-black"
+          />
+
+          <button onClick={fetchWeather} className="ml-2 bg-orange-500 px-3 py-1 rounded">
+            Buscar
+          </button>
+
+          {weather && weather.main && (
+            <div className="mt-4 bg-gray-900 p-4 rounded">
+              <p>🌡️ {weather.main.temp}°C</p>
+              <p>☁️ {weather.weather[0].description}</p>
+              <p>💧 {weather.main.humidity}%</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
